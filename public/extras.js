@@ -303,6 +303,10 @@ function guardarSenha(senha) {
 }
 
 function mostrarDono(texto) {
+  document.getElementById("tipo-voz").textContent = !vozPropria
+    ? "Usando a voz do aparelho. A voz personalizada ainda não foi configurada."
+    : senhaDono ? "Usando a voz personalizada do JARVIS."
+    : "Usando a voz do aparelho. A voz personalizada só funciona no modo dono.";
   document.getElementById("form-dono").hidden = Boolean(senhaDono);
   document.getElementById("sair-dono").hidden = !senhaDono;
   document.getElementById("estado-dono").textContent = texto ||

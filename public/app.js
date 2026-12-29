@@ -258,9 +258,6 @@ async function verificarConexao() {
   } catch {
     conectado = false;
   }
-  $("tipo-voz").textContent = vozPropria
-    ? "Usando a voz personalizada do JARVIS."
-    : "Usando a voz do aparelho. A voz personalizada ainda não foi configurada.";
   atualizarEstado();
 }
 
@@ -289,7 +286,7 @@ async function falarTexto(texto) {
   atualizarEstado();
 
   let falou = false;
-  if (vozPropria) falou = await falarComVozPropria(limpo, minha);
+  if (vozPropria && senhaDono) falou = await falarComVozPropria(limpo, minha);
   if (!falou && minha === fala) falou = await falarComAparelho(limpo, minha);
 
   if (minha !== fala) return false; // interrompida
@@ -303,7 +300,7 @@ async function falarComVozPropria(texto, minha) {
   try {
     const resposta = await fetch("voz", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...cabecalhoDono() },
       body: JSON.stringify({ texto }),
       signal: AbortSignal.timeout(25000)
     });

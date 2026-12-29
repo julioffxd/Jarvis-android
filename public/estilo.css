@@ -1,0 +1,168 @@
+* { box-sizing: border-box; }
+
+:root {
+  color-scheme: dark;
+  --fundo: #07111f;
+  --painel: #0b1928;
+  --cartao: #14283b;
+  --linha: #24506b;
+  --ciano: #36c5ff;
+  --suave: #8ba7bd;
+}
+
+body {
+  margin: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  color: white;
+  font-family: Arial, sans-serif;
+  background: radial-gradient(circle at 50% -10%, #0e2c45, var(--fundo) 55%);
+}
+
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+
+svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icone {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--ciano);
+  background: transparent;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+}
+
+/* Cabeçalho */
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  border-bottom: 1px solid #17344d;
+}
+#titulo { flex: 1; min-width: 0; }
+h1 { margin: 0; color: var(--ciano); font-size: 22px; letter-spacing: 5px; }
+#estado { margin: 3px 0 0; color: var(--suave); font-size: 13px; }
+
+/* Reator: mostra se o JARVIS está pronto, ouvindo, pensando ou falando */
+#reator { position: relative; flex: none; width: 48px; height: 48px; }
+#reator i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--ciano); }
+#reator i:nth-child(1) { border-style: dashed; animation: girar 14s linear infinite; }
+#reator i:nth-child(2) { inset: 7px; border-color: var(--linha); border-top-color: var(--ciano); animation: girar 6s linear infinite reverse; }
+#reator i:nth-child(3) { inset: 15px; border: 0; background: var(--ciano); box-shadow: 0 0 14px var(--ciano); }
+[data-estado="ouvindo"] #reator { --ciano: #4dffb8; }
+[data-estado="ouvindo"] #reator i:nth-child(3) { animation: pulsar 1s ease-in-out infinite; }
+[data-estado="pensando"] #reator i:nth-child(1) { animation-duration: 2s; }
+[data-estado="pensando"] #reator i:nth-child(2) { animation-duration: 1s; }
+[data-estado="falando"] #reator i:nth-child(3) { animation: pulsar .45s ease-in-out infinite; }
+[data-estado="offline"] #reator { --ciano: #6b7f90; }
+
+@keyframes girar { to { transform: rotate(360deg); } }
+@keyframes pulsar { 50% { transform: scale(1.45); } }
+
+/* Mensagens */
+#mensagens {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 18px;
+}
+.mensagem { max-width: 88%; padding: 12px 16px; border-radius: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.usuario { align-self: flex-end; background: #075985; white-space: pre-wrap; }
+.jarvis { align-self: flex-start; background: var(--cartao); border: 1px solid var(--linha); }
+.erro { border-color: #a5563f; }
+.mensagem > :first-child { margin-top: 0; }
+.mensagem > :last-child { margin-bottom: 0; }
+.mensagem p, .mensagem ul, .mensagem ol { margin: 0 0 10px; }
+.mensagem ul, .mensagem ol { padding-left: 22px; }
+.mensagem h3 { margin: 14px 0 6px; font-size: 17px; color: var(--ciano); }
+.mensagem a { color: var(--ciano); }
+.mensagem code { padding: 1px 5px; border-radius: 5px; background: var(--fundo); font-family: monospace; }
+.codigo { margin: 0 0 10px; }
+.codigo pre { margin: 0; padding: 12px; overflow-x: auto; border-radius: 8px 8px 0 0; background: var(--fundo); }
+.codigo code { padding: 0; overflow-wrap: normal; }
+.codigo button { width: 100%; min-height: 40px; color: var(--ciano); background: #102438; border: 0; border-radius: 0 0 8px 8px; }
+.tabela { overflow-x: auto; margin: 0 0 10px; }
+table { border-collapse: collapse; overflow-wrap: normal; }
+th, td { padding: 7px 10px; border: 1px solid var(--linha); text-align: left; }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.acoes a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 1px solid var(--linha); border-radius: 10px; text-decoration: none; }
+.acoes a.abrir { background: #16a9e0; border-color: #16a9e0; color: var(--fundo); font-weight: bold; }
+.acoes a.fonte { min-height: 36px; font-size: 13px; }
+
+/* Campo de mensagem */
+#formulario {
+  display: flex;
+  gap: 9px;
+  padding: 12px 14px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  background: var(--painel);
+}
+#campo {
+  flex: 1;
+  min-width: 0;
+  padding: 0 14px;
+  border: 1px solid #4a7fa0;
+  border-radius: 12px;
+  background: #102438;
+  color: white;
+  font-size: 16px;
+}
+#campo::placeholder { color: var(--suave); }
+#enviar { padding: 0 16px; border: 0; border-radius: 12px; background: #16a9e0; color: var(--fundo); font-weight: bold; }
+[data-estado="ouvindo"] #microfone, [data-estado="falando"] #microfone { color: var(--fundo); background: #4dffb8; }
+
+/* Menu */
+dialog {
+  width: min(420px, 92vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  overflow-y: auto;
+  color: white;
+  background: var(--painel);
+  border: 0;
+  border-right: 1px solid var(--linha);
+}
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+dialog h2 { margin: 24px 0 8px; font-size: 17px; color: var(--ciano); }
+.topo { display: flex; align-items: center; justify-content: space-between; }
+.topo h2 { margin: 0; }
+dialog ul { list-style: none; margin: 8px 0 0; padding: 0; }
+dialog li { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+dialog li > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+dialog li > button:first-child { min-height: 48px; padding: 8px 12px; text-align: left; color: white; background: var(--cartao); border: 1px solid transparent; border-radius: 10px; }
+dialog li > button[aria-current="true"] { border-color: var(--ciano); }
+dialog label { display: flex; align-items: center; gap: 10px; min-height: 48px; }
+dialog input[type="checkbox"] { flex: none; width: 22px; height: 22px; accent-color: var(--ciano); }
+.ajuda { margin: 4px 0; color: var(--suave); font-size: 14px; line-height: 1.4; }
+#instalar, .perigo { width: 100%; min-height: 48px; margin-top: 20px; border-radius: 12px; border: 1px solid var(--linha); background: var(--cartao); color: white; }
+.perigo { color: #ffb4a2; border-color: #a5563f; }
+
+@media (prefers-reduced-motion: reduce) {
+  #reator i { animation: none !important; }
+}

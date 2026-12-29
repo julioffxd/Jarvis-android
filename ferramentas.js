@@ -1,5 +1,7 @@
 // Ferramentas que o JARVIS pode usar durante uma resposta
 
+const { criarArquivo } = require("./arquivos");
+
 const TEMPO_LIMITE = 8000;
 
 const declaracoes = [
@@ -78,6 +80,103 @@ const declaracoes = [
                 busca: { type: "string", description: "Opcional. O que procurar no app, ou o texto da mensagem no WhatsApp" }
             },
             required: ["app"]
+        }
+    },
+    {
+        name: "criar_imagem",
+        description: "Cria uma imagem nova a partir de uma descrição e mostra na conversa. Não edita fotos enviadas.",
+        parameters: {
+            type: "object",
+            properties: {
+                descricao: { type: "string", description: "Descrição detalhada EM INGLÊS: assunto, estilo, luz, cores e enquadramento" },
+                formato: { type: "string", enum: ["quadrado", "retrato", "paisagem"] }
+            },
+            required: ["descricao"]
+        }
+    },
+    {
+        name: "criar_arquivo",
+        description: "Cria um arquivo para o usuário baixar ou compartilhar. A extensão define o tipo: pdf, docx (Word), csv (planilha, separada por ponto e vírgula), txt, md, json, html, css, js, py, xml ou svg.",
+        parameters: {
+            type: "object",
+            properties: {
+                nome: { type: "string", description: "Com extensão. Exemplo: lista-de-compras.pdf" },
+                conteudo: { type: "string", description: "Conteúdo completo. Em pdf e docx use #, ##, - e **negrito** para formatar" }
+            },
+            required: ["nome", "conteudo"]
+        }
+    },
+    {
+        name: "agendar",
+        description: "Prepara um compromisso para a agenda do usuário, que confirma tocando em um botão. Datas no horário local, formato AAAA-MM-DDTHH:MM.",
+        parameters: {
+            type: "object",
+            properties: {
+                titulo: { type: "string" },
+                inicio: { type: "string", description: "Exemplo: 2027-01-15T14:30" },
+                fim: { type: "string", description: "Opcional. Padrão: 1 hora depois" },
+                local: { type: "string" },
+                descricao: { type: "string" }
+            },
+            required: ["titulo", "inicio"]
+        }
+    }
+];
+
+// Só dentro do aplicativo Android, que consegue mexer no aparelho
+const declaracoesDoApp = [
+    {
+        name: "criar_alarme",
+        description: "Cria um alarme no relógio do celular.",
+        parameters: {
+            type: "object",
+            properties: {
+                hora: { type: "integer", description: "0 a 23" },
+                minuto: { type: "integer", description: "0 a 59" },
+                nome: { type: "string" },
+                dias: {
+                    type: "array",
+                    description: "Opcional, para repetir. 1 = domingo, 2 = segunda, até 7 = sábado",
+                    items: { type: "integer" }
+                }
+            },
+            required: ["hora", "minuto"]
+        }
+    },
+    {
+        name: "criar_timer",
+        description: "Inicia uma contagem regressiva no relógio do celular.",
+        parameters: {
+            type: "object",
+            properties: { segundos: { type: "integer", description: "1 a 86400" }, nome: { type: "string" } },
+            required: ["segundos"]
+        }
+    },
+    {
+        name: "abrir_aplicativo",
+        description: "Abre um aplicativo instalado no celular pelo nome. Prefira abrir_app quando for preciso buscar algo dentro dele.",
+        parameters: {
+            type: "object",
+            properties: { nome: { type: "string", description: "Exemplo: Calculadora" } },
+            required: ["nome"]
+        }
+    },
+    {
+        name: "ligar",
+        description: "Abre o discador com o número preenchido. O usuário toca para ligar.",
+        parameters: {
+            type: "object",
+            properties: { numero: { type: "string" } },
+            required: ["numero"]
+        }
+    },
+    {
+        name: "lanterna",
+        description: "Liga ou desliga a lanterna do celular.",
+        parameters: {
+            type: "object",
+            properties: { ligada: { type: "boolean" } },
+            required: ["ligada"]
         }
     }
 ];
@@ -355,9 +454,67 @@ function abrirApp(app, busca) {
     return { tipo: "abrir", nome, url: termo && pesquisa ? pesquisa + encodeURIComponent(termo) : inicio };
 }
 
+// ---------- Agenda e aparelho ----------
+
+function lerData(texto) {
+    const achado = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(texto || ""));
+    if (!achado) throw new Error("Data inválida. Use AAAA-MM-DDTHH:MM.");
+    const data = new Date(achado[0] + ":00Z"); // usada só para contas; o horário é o local do usuário
+    if (Number.isNaN(data.getTime()) || data.toISOString().slice(0, 16) !== achado[0]) throw new Error("Essa data não existe.");
+    return data;
+}
+
+function agendar({ titulo, inicio, fim, local, descricao }) {
+    const nome = String(titulo || "").replace(/\s+/g, " ").trim().slice(0, 150);
+    if (!nome) throw new Error("Faltou o título.");
+    const comeco = lerData(inicio);
+    const termino = fim ? lerData(fim) : new Date(comeco.getTime() + 60 * 60 * 1000);
+    if (termino <= comeco) throw new Error("O fim precisa ser depois do início.");
+    return {
+        tipo: "agenda",
+        titulo: nome,
+        inicio: comeco.toISOString().slice(0, 16),
+        fim: termino.toISOString().slice(0, 16),
+        local: String(local || "").slice(0, 200),
+        descricao: String(descricao || "").slice(0, 1000)
+    };
+}
+
+function inteiro(valor, minimo, maximo, nome) {
+    const numero = Number(valor);
+    if (!Number.isInteger(numero) || numero < minimo || numero > maximo) throw new Error(`${nome} inválido.`);
+    return numero;
+}
+
 // ---------- Execução ----------
 
-// contexto: { acoes, memorias, pesquisar }. As ações são executadas pela página.
+function acaoDoAparelho(nome, args) {
+    const rotulo = String(args.nome || "").replace(/\s+/g, " ").trim().slice(0, 100);
+    switch (nome) {
+        case "criar_alarme":
+            return {
+                tipo: "alarme",
+                hora: inteiro(args.hora, 0, 23, "Horário"),
+                minuto: inteiro(args.minuto, 0, 59, "Minuto"),
+                nome: rotulo || "JARVIS",
+                dias: [...new Set(Array.isArray(args.dias) ? args.dias : [])].map((dia) => inteiro(dia, 1, 7, "Dia"))
+            };
+        case "criar_timer":
+            return { tipo: "timer", segundos: inteiro(args.segundos, 1, 86400, "Tempo"), nome: rotulo || "JARVIS" };
+        case "abrir_aplicativo":
+            if (!rotulo) throw new Error("Faltou o nome do aplicativo.");
+            return { tipo: "aplicativo", nome: rotulo };
+        case "ligar": {
+            const numero = String(args.numero || "").replace(/[^\d+]/g, "").slice(0, 20);
+            if (numero.length < 3) throw new Error("Número inválido.");
+            return { tipo: "ligar", numero };
+        }
+        default:
+            return { tipo: "lanterna", ligada: args.ligada === true };
+    }
+}
+
+// contexto: { acoes, memorias, pesquisar, app }. As ações são executadas pela página.
 async function executar(nome, args, contexto) {
     try {
         switch (nome) {
@@ -386,6 +543,39 @@ async function executar(nome, args, contexto) {
             case "abrir_app":
                 contexto.acoes.push(abrirApp(args.app, args.busca));
                 return { ok: true, aviso: "O botão apareceu. O usuário precisa tocar nele." };
+            case "criar_imagem": {
+                const descricao = String(args.descricao || "").replace(/\s+/g, " ").trim().slice(0, 800);
+                if (!descricao) throw new Error("Faltou a descrição.");
+                if (contexto.acoes.filter((acao) => acao.tipo === "imagem").length >= 2) {
+                    throw new Error("No máximo 2 imagens por resposta.");
+                }
+                contexto.acoes.push({
+                    tipo: "imagem",
+                    descricao,
+                    formato: ["retrato", "paisagem"].includes(args.formato) ? args.formato : "quadrado",
+                    semente: Math.floor(Math.random() * 1e9)
+                });
+                return { ok: true, aviso: "A imagem está sendo criada e vai aparecer abaixo da sua resposta. Não descreva como pronta." };
+            }
+            case "criar_arquivo":
+                contexto.acoes.push(await criarArquivo(args.nome, args.conteudo));
+                return { ok: true, aviso: "O arquivo aparece abaixo da resposta, com botões para baixar e compartilhar." };
+            case "agendar":
+                contexto.acoes.push(agendar(args));
+                return {
+                    ok: true,
+                    aviso: contexto.app
+                        ? "A agenda do celular vai abrir com tudo preenchido. O usuário precisa salvar."
+                        : "Os botões para salvar na agenda apareceram. O usuário precisa tocar."
+                };
+            case "criar_alarme":
+            case "criar_timer":
+            case "abrir_aplicativo":
+            case "ligar":
+            case "lanterna":
+                if (!contexto.app) throw new Error("Isso só funciona no aplicativo Android do JARVIS.");
+                contexto.acoes.push(acaoDoAparelho(nome, args));
+                return { ok: true, aviso: "Pedido enviado ao celular. Se falhar, o aplicativo avisa o usuário." };
             default:
                 throw new Error("Ferramenta desconhecida.");
         }
@@ -395,4 +585,4 @@ async function executar(nome, args, contexto) {
     }
 }
 
-module.exports = { declaracoes, executar, calcular, pesquisaReserva, climaReserva };
+module.exports = { declaracoes, declaracoesDoApp, executar, calcular, pesquisaReserva, climaReserva };

@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.0.21"
 }
 
+// Chave só deste aplicativo pessoal, opcional. Com ela, as atualizações instalam por cima.
+// Sem ela, cada montagem usa uma chave temporária e é preciso desinstalar a versão anterior.
+val chave = file("jarvis.p12")
+
 android {
     namespace = "br.jarvis.assistente"
     compileSdk = 35
@@ -15,10 +19,9 @@ android {
         versionName = "1.$versionCode"
     }
 
-    // Chave só deste aplicativo pessoal. É sempre a mesma para que as atualizações instalem por cima.
     signingConfigs {
         create("jarvis") {
-            storeFile = file("jarvis.p12")
+            storeFile = chave
             storeType = "pkcs12"
             storePassword = "android"
             keyAlias = "jarvis"
@@ -26,7 +29,7 @@ android {
         }
     }
     buildTypes {
-        release { signingConfig = signingConfigs.getByName("jarvis") }
+        release { signingConfig = signingConfigs.getByName(if (chave.exists()) "jarvis" else "debug") }
     }
 
     compileOptions {

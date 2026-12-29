@@ -1,6 +1,6 @@
 // Deixa a tela do JARVIS abrir mesmo com a internet ruim. As conversas nunca passam por aqui.
-const CACHE = "jarvis-v1";
-const ARQUIVOS = ["./", "app.js", "estilo.css", "manifest.webmanifest", "icone-192.png"];
+const CACHE = "jarvis-v2";
+const ARQUIVOS = ["./", "app.js", "extras.js", "estilo.css", "manifest.webmanifest", "icone-192.png"];
 
 self.addEventListener("install", (evento) => {
   evento.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ARQUIVOS)).then(() => self.skipWaiting()));

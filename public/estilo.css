@@ -112,7 +112,16 @@ th, td { padding: 7px 10px; border: 1px solid var(--linha); text-align: left; }
 .acoes a.abrir { background: #16a9e0; border-color: #16a9e0; color: var(--fundo); font-weight: bold; }
 .acoes a.fonte { min-height: 36px; font-size: 13px; }
 
+.acoes button, .imagem button, #sair-dono, #form-dono button { min-height: 44px; padding: 8px 14px; color: white; background: #102438; border: 1px solid var(--linha); border-radius: 10px; }
+.acoes button.abrir { background: #16a9e0; border-color: #16a9e0; color: var(--fundo); font-weight: bold; }
+.arquivo, .imagem { margin-top: 12px; }
+.arquivo { padding: 12px; border: 1px solid var(--linha); border-radius: 10px; }
+.arquivo p { margin: 4px 0 0; }
+.imagem img { display: block; width: 100%; max-width: 480px; max-height: 70dvh; object-fit: contain; object-position: left; border-radius: 10px; }
+
 /* Campo de mensagem */
+#anexos { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px 0; background: var(--painel); }
+#anexos button { max-width: 100%; min-height: 40px; padding: 6px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: white; background: var(--cartao); border: 1px solid var(--linha); border-radius: 10px; }
 #formulario {
   display: flex;
   gap: 9px;
@@ -134,7 +143,13 @@ th, td { padding: 7px 10px; border: 1px solid var(--linha); text-align: left; }
 #enviar { padding: 0 16px; border: 0; border-radius: 12px; background: #16a9e0; color: var(--fundo); font-weight: bold; }
 [data-estado="ouvindo"] #microfone, [data-estado="falando"] #microfone { color: var(--fundo); background: #4dffb8; }
 
+[hidden] { display: none !important; }
+@media (max-width: 420px) { #formulario { gap: 6px; padding-inline: 8px; } #enviar { padding: 0 11px; } #campo { padding: 0 10px; } }
+
 /* Menu */
+#form-dono { display: flex; gap: 8px; margin-top: 8px; }
+#senha-dono { flex: 1; min-width: 0; padding: 0 12px; border: 1px solid #4a7fa0; border-radius: 10px; background: #102438; color: white; font-size: 16px; }
+#sair-dono { width: 100%; }
 dialog {
   width: min(420px, 92vw);
   max-width: none;

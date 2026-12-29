@@ -196,7 +196,8 @@ function textoParaFalar(texto) {
 
 // ---------- Mensagens ----------
 
-function mostrarMensagem(texto, classe, acoes = []) {
+// nova: falso quando a mensagem vem de uma conversa guardada
+function mostrarMensagem(texto, classe, acoes = [], nova = true) {
   const div = criar("div", "", "mensagem " + classe);
   if (classe === "usuario") div.textContent = texto;
   else escreverTexto(div, texto);
@@ -208,6 +209,11 @@ function mostrarMensagem(texto, classe, acoes = []) {
       area.append(criarLink(tipo === "abrir" ? "Abrir " + nome : nome, url, tipo));
     }
   }
+  for (const acao of acoes) {
+    if (acao?.tipo === "imagem") div.append(mostrarImagem(acao, nova));
+    if (acao?.tipo === "arquivo") div.append(mostrarArquivo(acao));
+    if (acao?.tipo === "agenda") div.append(mostrarAgenda(acao));
+  }
   mensagens.append(div);
   mensagens.scrollTop = mensagens.scrollHeight;
 }
@@ -215,8 +221,8 @@ function mostrarMensagem(texto, classe, acoes = []) {
 function mostrarConversa() {
   mensagens.textContent = "";
   mostrarMensagem(SAUDACAO, "jarvis");
-  for (const { role, text } of itensDe(dados.atual)) {
-    mostrarMensagem(text, role === "user" ? "usuario" : "jarvis");
+  for (const { role, text, acoes } of itensDe(dados.atual)) {
+    mostrarMensagem(text, role === "user" ? "usuario" : "jarvis", Array.isArray(acoes) ? acoes : [], false);
   }
 }
 
@@ -240,7 +246,7 @@ function atualizarEstado() {
   $("estado").textContent = conectado === null && estado === "pronto" ? "Conectando..." : ESTADOS[estado];
   microfone.setAttribute("aria-label",
     ouvindo ? "Parar de ouvir" : falando ? "Parar de falar" : "Falar com o JARVIS");
-  for (const botao of [enviar, $("nova"), $("apagar-tudo")]) botao.disabled = pensando;
+  for (const botao of [enviar, $("anexar"), $("nova"), $("apagar-tudo")]) botao.disabled = pensando;
 }
 
 async function verificarConexao() {
@@ -270,6 +276,7 @@ function pararFala() {
   falando = false;
   audio.pause();
   window.speechSynthesis?.cancel();
+  calarNativo();
   atualizarEstado();
 }
 
@@ -324,6 +331,7 @@ function escolherVoz() {
 }
 
 async function falarComAparelho(texto, minha) {
+  if (aplicativo) return falarNativo(texto);
   if (!("speechSynthesis" in window)) return false;
   // Em pedaços, porque o Chrome corta falas longas
   const pedacos = texto.match(/.{1,180}(?:[.!?;:,]\s|\s|$)|.{1,180}/g) || [];
@@ -349,7 +357,7 @@ async function falarComAparelho(texto, minha) {
 
 // ---------- Microfone ----------
 
-const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
+const Reconhecimento = aplicativo ? EscutaNativa : window.SpeechRecognition || window.webkitSpeechRecognition;
 let reconhecimento = null;
 let ouvindo = false;
 
@@ -415,14 +423,23 @@ microfone.addEventListener("click", () => {
 
 // ---------- Envio ----------
 
+// Conta ao JARVIS o que houve em cada mensagem além do texto
+function textoComContexto({ role, text, nota }) {
+  return { role, text: (text + (nota ? `\n(${nota})` : "")).slice(0, MAX_TEXTO) };
+}
+
 async function mandar(texto, porVoz = false) {
-  const mensagem = texto.trim().slice(0, 4000);
+  const enviados = anexos;
+  const mensagem = texto.trim().slice(0, 4000) || (enviados.length ? "Analise o que enviei." : "");
   if (!mensagem || pensando) return;
 
   if (ouvindo) cancelarEscuta();
   pararFala();
   const conversa = dados.atual;
-  mostrarMensagem(mensagem, "usuario");
+  const nomes = enviados.map(({ nome }) => nome).join(", ");
+  mostrarMensagem(mensagem + (nomes ? `\n[${nomes}]` : ""), "usuario");
+  anexos = [];
+  mostrarAnexos();
   campo.value = "";
   pensando = true;
   atualizarEstado();
@@ -431,14 +448,15 @@ async function mandar(texto, porVoz = false) {
   try {
     const pedido = await fetch("chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...cabecalhoDono() },
       body: JSON.stringify({
         message: mensagem,
-        history: itensDe(conversa).slice(-MAX_ENVIADAS)
-          .map(({ role, text }) => ({ role, text: text.slice(0, MAX_TEXTO) })),
-        memorias: dados.memorias
+        history: itensDe(conversa).slice(-MAX_ENVIADAS).map(textoComContexto),
+        memorias: dados.memorias,
+        arquivos: enviados,
+        aparelho: aplicativo ? "app" : "web"
       }),
-      signal: AbortSignal.timeout(70000)
+      signal: AbortSignal.timeout(senhaDono ? 300000 : 90000)
     });
     const dadosResposta = await pedido.json().catch(() => ({}));
     if (!pedido.ok || typeof dadosResposta.response !== "string") {
@@ -449,6 +467,7 @@ async function mandar(texto, porVoz = false) {
     resposta = dadosResposta.response;
     const acoes = Array.isArray(dadosResposta.acoes) ? dadosResposta.acoes : [];
     mostrarMensagem(resposta, "jarvis", acoes);
+    executarNoAparelho(acoes);
 
     for (const { tipo, texto: fato } of acoes) {
       if (tipo === "lembrar" && !dados.memorias.includes(fato)) dados.memorias.push(fato);
@@ -458,7 +477,16 @@ async function mandar(texto, porVoz = false) {
     // Só entra no histórico o que foi respondido
     let destino = dados.conversas.find((c) => c.id === conversa);
     if (!destino) dados.conversas.push(destino = { id: conversa, itens: [] });
-    destino.itens.push({ role: "user", text: mensagem }, { role: "model", text: resposta });
+    const nota = [
+      nomes && `Arquivos enviados nesta mensagem: ${nomes}`,
+      ...acoes.filter((a) => a.tipo === "imagem").map((a) => `Imagem criada em resposta: ${a.descricao}`),
+      ...acoes.filter((a) => a.tipo === "arquivo").map((a) => `Arquivo criado em resposta: ${a.nome}`)
+    ].filter(Boolean).join(". ");
+    destino.itens.push(
+      { role: "user", text: mensagem, ...(nota ? { nota } : {}) },
+      // Arquivos criados são grandes demais para guardar aqui
+      { role: "model", text: resposta, acoes: acoes.filter((a) => ["abrir", "fonte", "imagem", "agenda"].includes(a.tipo)) }
+    );
     salvar();
   } catch (error) {
     const rede = ["TypeError", "TimeoutError", "AbortError"].includes(error.name);
@@ -466,6 +494,10 @@ async function mandar(texto, porVoz = false) {
     mostrarMensagem("Não consegui responder: " +
       (rede ? "sem conexão com o servidor. Tente novamente." : error.message), "jarvis erro");
     if (!campo.value) campo.value = mensagem;
+    if (!anexos.length) {
+      anexos = enviados;
+      mostrarAnexos();
+    }
   } finally {
     pensando = false;
     atualizarEstado();
@@ -537,6 +569,7 @@ function mostrarMenu() {
 
   $("falar-respostas").checked = dados.falar;
   $("conversa-continua").checked = dados.continua;
+  mostrarDono();
 }
 
 function novaConversa() {
@@ -604,7 +637,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden" && ouvindo) cancelarEscuta();
 });
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && !aplicativo) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 mostrarConversa();
 atualizarEstado();

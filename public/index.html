@@ -29,12 +29,18 @@
 
   <main id="mensagens" aria-live="polite" aria-relevant="additions"></main>
 
+  <div id="anexos" hidden></div>
   <form id="formulario">
+    <button id="anexar" class="icone" type="button" aria-label="Enviar arquivo ou foto">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.4 3.4 0 0 1 4.800 4.800L9.500 17a1.700 1.700 0 0 1-2.400-2.400L14.500 7.200"/></svg>
+    </button>
+    <input id="arquivos" type="file" multiple hidden
+           accept="image/*,application/pdf,text/*,.csv,.json,.md,.js,.py,.html,.css,.xml">
     <button id="microfone" class="icone" type="button" aria-label="Falar com o JARVIS">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM6 11a6 6 0 0 0 12 0M12 17v4"/></svg>
     </button>
     <input id="campo" type="text" placeholder="Fale com o JARVIS..." aria-label="Mensagem para o JARVIS"
-           autocomplete="off" enterkeyhint="send" maxlength="4000" required>
+           autocomplete="off" enterkeyhint="send" maxlength="4000">
     <button id="enviar" type="submit">Enviar</button>
   </form>
 
@@ -56,10 +62,19 @@
     <p class="ajuda">Peça "lembre que..." para guardar algo. Fica só neste aparelho e vai junto com suas mensagens.</p>
     <ul id="lista-memorias"></ul>
 
+    <h2>Modo dono</h2>
+    <p id="estado-dono" class="ajuda" role="status"></p>
+    <form id="form-dono">
+      <input id="senha-dono" type="password" autocomplete="current-password" aria-label="Senha de dono" placeholder="Senha de dono">
+      <button type="submit">Ativar</button>
+    </form>
+    <button id="sair-dono" type="button" hidden>Desligar o modo dono</button>
+
     <button id="instalar" type="button" hidden>Instalar no aparelho</button>
     <button id="apagar-tudo" class="perigo" type="button">Apagar conversas e memórias</button>
   </dialog>
 
-  <script src="app.js"></script>
+  <script src="extras.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>

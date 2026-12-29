@@ -141,7 +141,7 @@ function mostrarArquivo({ nome, mime, dados }) {
 function mostrarImagem(acao, agora) {
   const caixa = criar("div", "", "imagem");
 
-  async function carregar() {
+  async function carregar(tentativa = 1) {
     caixa.textContent = "";
     const aviso = caixa.appendChild(criar("p", "Criando a imagem... pode levar até um minuto."));
     const img = document.createElement("img");
@@ -153,6 +153,12 @@ function mostrarImagem(acao, agora) {
         body: JSON.stringify({ descricao: acao.descricao, formato: acao.formato, semente: acao.semente }),
         signal: AbortSignal.timeout(130000)
       });
+      const espera = Number(resposta.headers.get("retry-after"));
+      if (resposta.status === 429 && espera > 0 && espera <= 60 && tentativa <= 4) {
+        aviso.textContent = `O gerador gratuito faz uma imagem por vez. Tento de novo em ${espera} segundos.`;
+        setTimeout(() => carregar(tentativa + 1), espera * 1000 + 1000);
+        return;
+      }
       if (!resposta.ok) {
         const { error } = await resposta.json().catch(() => ({}));
         throw Object.assign(new Error(error || "Não consegui criar a imagem."), { status: resposta.status });
@@ -164,13 +170,13 @@ function mostrarImagem(acao, agora) {
       caixa.append(botoesDeArquivo(blob, `jarvis-${acao.semente}.${extensao}`));
     } catch (error) {
       aviso.textContent = error.status ? error.message : "Não consegui criar a imagem. Confira a internet.";
-      caixa.append(botao("Tentar de novo", carregar));
+      caixa.append(botao("Tentar de novo", () => carregar()));
     }
     img.addEventListener("load", () => caixa.scrollIntoView({ block: "nearest" }), { once: true });
   }
 
   if (agora) carregar();
-  else caixa.append(botao("Ver a imagem criada", carregar)); // conversa antiga: só gera de novo se pedir
+  else caixa.append(botao("Ver a imagem criada", () => carregar())); // conversa antiga: só gera de novo se pedir
   return caixa;
 }
 

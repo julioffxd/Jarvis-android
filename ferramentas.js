@@ -92,6 +92,9 @@ const declaracoes = [
                     type: "string",
                     description: "Descrição EM INGLÊS, em frases completas e fiel ao pedido. Inclua tudo o que o usuário pediu: quantidade exata, cor de cada item, posições, ação, lugar e estilo. " +
                         "Descreva cada pessoa, animal ou objeto separadamente. Texto que deve aparecer na imagem vai entre aspas duplas, no idioma e com a grafia do usuário. " +
+                        "Se ele não pedir outro estilo (desenho, pintura, logo, 3D, anime), faça uma fotografia realista: comece com \"A candid photograph of\" e descreva luz natural comum, " +
+                        "cores naturais, texturas reais com pequenas imperfeições (poros, rugas, tecido gasto, poeira), lente e altura da câmera. " +
+                        "Não use palavras que deixam a imagem artificial: photorealistic, cinematic, highly detailed, masterpiece, 8k, vibrant, perfect, stunning. " +
                         "Complete luz e enquadramento só no que ele não definiu, sem acrescentar elementos novos. Diga o que deve aparecer, não o que deve faltar. " +
                         "Para mudar uma imagem anterior, repita a descrição dela inteira já com a mudança. Máximo de 1400 caracteres."
                 },

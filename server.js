@@ -6,7 +6,7 @@ const {
     GoogleGenerativeAIResponseError,
     GoogleGenerativeAIAbortError
 } = require("@google/generative-ai");
-const { declaracoes, executar } = require("./ferramentas");
+const { declaracoes, executar, pesquisaReserva } = require("./ferramentas");
 
 const app = express();
 app.disable("x-powered-by");
@@ -199,8 +199,9 @@ async function pesquisar(genAI, pergunta, timeout, acoes) {
         }
         return { resposta: response.text(), pesquisou: fontes.length > 0 };
     } catch (error) {
-        console.error("Erro na pesquisa:", error?.message);
-        throw new Error("A pesquisa na internet não está disponível agora.");
+        // O plano gratuito do Gemini pode não incluir a pesquisa no Google
+        console.error("Pesquisa no Google indisponível:", error?.status || error?.message);
+        return await pesquisaReserva(pergunta);
     }
 }
 
@@ -296,7 +297,7 @@ app.post("/chat", limitarChat, express.json({ limit: "700kb" }), async (req, res
 
         if (error?.status === 429) {
             return res.status(503).json({
-                error: "O limite do Gemini foi atingido. Tente novamente mais tarde."
+                error: "O limite de uso do Gemini foi atingido. Aguarde um minuto. Se continuar, o limite do dia acabou."
             });
         }
 

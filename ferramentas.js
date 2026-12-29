@@ -22,6 +22,15 @@ const declaracoes = [
         }
     },
     {
+        name: "cotacao",
+        description: "Consulta quanto vale uma moeda estrangeira em reais (valor de referência do dia).",
+        parameters: {
+            type: "object",
+            properties: { moeda: { type: "string", description: "Código de 3 letras. Exemplos: USD, EUR, GBP, ARS" } },
+            required: ["moeda"]
+        }
+    },
+    {
         name: "noticias",
         description: "Busca manchetes recentes do Brasil, gerais ou sobre um assunto.",
         parameters: {
@@ -144,8 +153,14 @@ function calcular(expressao) {
 // ---------- Informações em tempo real ----------
 
 async function buscar(url) {
-    const resposta = await fetch(url, { signal: AbortSignal.timeout(TEMPO_LIMITE) });
-    if (!resposta.ok) throw new Error("Serviço fora do ar.");
+    const resposta = await fetch(url, {
+        headers: { "User-Agent": "assistente-virtual/1.0" },
+        signal: AbortSignal.timeout(TEMPO_LIMITE)
+    });
+    if (!resposta.ok) {
+        console.error(`Serviço ${new URL(url).host} respondeu ${resposta.status}`);
+        throw new Error("Serviço fora do ar.");
+    }
     return resposta;
 }
 
@@ -159,26 +174,36 @@ const CLIMA = {
     99: "trovoadas com granizo forte"
 };
 
-async function previsaoDoTempo(cidade) {
-    const nome = String(cidade || "").trim().slice(0, 80);
-    if (!nome) throw new Error("Pergunte a cidade ao usuário.");
+async function acharLugar(nome) {
+    try {
+        const { results = [] } = await (await buscar(
+            `https://geocoding-api.open-meteo.com/v1/search?count=5&language=pt&name=${encodeURIComponent(nome)}`
+        )).json();
+        const lugar = results.find((item) => item.country_code === "BR") || results[0];
+        return lugar && {
+            nome: [lugar.name, lugar.admin1, lugar.country].filter(Boolean).join(", "),
+            lat: lugar.latitude,
+            lon: lugar.longitude,
+            fuso: lugar.timezone
+        };
+    } catch {
+        // Reserva: OpenStreetMap
+        const [lugar] = await (await buscar(
+            `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=pt-BR&q=${encodeURIComponent(nome)}`
+        )).json();
+        return lugar && { nome: lugar.display_name, lat: Number(lugar.lat), lon: Number(lugar.lon) };
+    }
+}
 
-    const busca = await (await buscar(
-        `https://geocoding-api.open-meteo.com/v1/search?count=5&language=pt&name=${encodeURIComponent(nome)}`
-    )).json();
-    const lugares = busca.results || [];
-    const lugar = lugares.find((item) => item.country_code === "BR") || lugares[0];
-    if (!lugar) throw new Error("Cidade não encontrada.");
-
+async function climaPrincipal({ lat, lon }) {
     const dados = await (await buscar(
-        `https://api.open-meteo.com/v1/forecast?latitude=${lugar.latitude}&longitude=${lugar.longitude}` +
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
         "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m" +
         "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
         "&timezone=auto&forecast_days=4"
     )).json();
 
     return {
-        lugar: [lugar.name, lugar.admin1, lugar.country].filter(Boolean).join(", "),
         agora: {
             temperatura: `${dados.current.temperature_2m} °C`,
             sensacao: `${dados.current.apparent_temperature} °C`,
@@ -194,6 +219,93 @@ async function previsaoDoTempo(cidade) {
             condicao: CLIMA[dados.daily.weather_code[i]] || "indefinida"
         }))
     };
+}
+
+// Reserva: instituto de meteorologia da Noruega, que cobre o mundo todo
+async function climaReserva({ lat, lon, fuso = "America/Sao_Paulo" }) {
+    const { properties } = await (await buscar(
+        `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`
+    )).json();
+    const horas = properties.timeseries;
+    const dia = new Intl.DateTimeFormat("en-CA", { timeZone: fuso, dateStyle: "short" });
+    const dias = new Map();
+
+    for (const { time, data } of horas) {
+        const chave = dia.format(new Date(time));
+        if (!dias.has(chave)) dias.set(chave, { temperaturas: [], chuva: 0 });
+        const atual = dias.get(chave);
+        atual.temperaturas.push(data.instant.details.air_temperature);
+        // Perto de agora os dados são de hora em hora; mais à frente, de 6 em 6 horas
+        const trecho = data.next_1_hours || data.next_6_hours;
+        atual.chuva += trecho?.details?.precipitation_amount || 0;
+    }
+
+    const agora = horas[0].data.instant.details;
+    return {
+        agora: {
+            temperatura: `${agora.air_temperature} °C`,
+            umidade: `${agora.relative_humidity}%`,
+            vento: `${(agora.wind_speed * 3.6).toFixed(1)} km/h`,
+            nuvens: `${agora.cloud_area_fraction}%`
+        },
+        dias: [...dias].slice(0, 4).map(([data, { temperaturas, chuva }], i) => ({
+            data,
+            ...(i === 0 ? { aviso: "Só as horas que faltam de hoje" } : {}),
+            minima: `${Math.min(...temperaturas)} °C`,
+            maxima: `${Math.max(...temperaturas)} °C`,
+            chuva_prevista: `${chuva.toFixed(1)} mm`
+        }))
+    };
+}
+
+const climaRecente = new Map(); // evita repetir a mesma consulta por 10 minutos
+
+async function previsaoDoTempo(cidade) {
+    const nome = String(cidade || "").trim().slice(0, 80);
+    if (!nome) throw new Error("Pergunte a cidade ao usuário.");
+
+    const chave = nome.toLowerCase();
+    const guardado = climaRecente.get(chave);
+    if (guardado && Date.now() < guardado.validade) return guardado.previsao;
+
+    const lugar = await acharLugar(nome);
+    if (!lugar) throw new Error("Cidade não encontrada.");
+    const clima = await climaPrincipal(lugar).catch(() => climaReserva(lugar));
+    const previsao = { lugar: lugar.nome, ...clima };
+
+    if (climaRecente.size >= 200) climaRecente.clear();
+    climaRecente.set(chave, { previsao, validade: Date.now() + 10 * 60 * 1000 });
+    return previsao;
+}
+
+async function cotacao(moeda) {
+    const codigo = String(moeda || "").trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(codigo)) throw new Error("Moeda inválida.");
+    const dados = await (await buscar("https://open.er-api.com/v6/latest/BRL")).json();
+    const taxa = dados.rates?.[codigo];
+    if (!taxa) throw new Error("Moeda não encontrada.");
+    return {
+        moeda: codigo,
+        valor_em_reais: (1 / taxa).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 4 }),
+        atualizado_em: dados.time_last_update_utc,
+        aviso: "Valor de referência diário, não é a cotação do momento."
+    };
+}
+
+// Reserva da pesquisa: Wikipédia e notícias, quando o Google não está disponível
+async function pesquisaReserva(pergunta) {
+    const [wiki, recentes] = await Promise.allSettled([
+        buscar(
+            "https://pt.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=2" +
+            `&prop=extracts&exintro=1&explaintext=1&exchars=700&gsrsearch=${encodeURIComponent(pergunta)}`
+        ).then((resposta) => resposta.json()),
+        noticias(pergunta)
+    ]);
+    const paginas = wiki.status === "fulfilled" ? Object.values(wiki.value.query?.pages || {}) : [];
+    const enciclopedia = paginas.map(({ title, extract }) => ({ titulo: title, resumo: extract }));
+    const manchetes = recentes.status === "fulfilled" ? recentes.value.manchetes : [];
+    if (!enciclopedia.length && !manchetes.length) throw new Error("A pesquisa não encontrou nada agora.");
+    return { aviso: "Pesquisa limitada: só Wikipédia e manchetes.", wikipedia: enciclopedia, manchetes };
 }
 
 function limparXml(texto) {
@@ -253,10 +365,12 @@ async function executar(nome, args, contexto) {
                 return calcular(args.expressao);
             case "previsao_do_tempo":
                 return await previsaoDoTempo(args.cidade);
+            case "cotacao":
+                return await cotacao(args.moeda);
             case "noticias":
                 return await noticias(args.assunto);
             case "pesquisar_internet":
-                return await contexto.pesquisar(String(args.pergunta || "").slice(0, 500));
+                return await contexto.pesquisar(String(args.pergunta || "").slice(0, 300));
             case "lembrar": {
                 const fato = String(args.fato || "").replace(/\s+/g, " ").trim().slice(0, 200);
                 if (!fato) throw new Error("Nada para lembrar.");
@@ -281,4 +395,4 @@ async function executar(nome, args, contexto) {
     }
 }
 
-module.exports = { declaracoes, executar, calcular };
+module.exports = { declaracoes, executar, calcular, pesquisaReserva, climaReserva };

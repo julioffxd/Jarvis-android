@@ -1,6 +1,6 @@
-
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
 const app = express();
@@ -13,15 +13,17 @@ app.use(cors({
 
 app.use(express.json());
 
+// Disponibiliza a interface na pasta public
+app.use(express.static(path.join(__dirname, "public")));
+
 const PORT = process.env.PORT || 3000;
 
+// Página inicial
 app.get("/", (req, res) => {
-    res.status(200).json({
-        status: "online",
-        message: "JARVIS está funcionando!"
-    });
+    res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
+// Comunicação com a inteligência artificial
 app.post("/chat", async (req, res) => {
     try {
         const apiKey = process.env.GEMINI_API_KEY;

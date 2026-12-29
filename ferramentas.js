@@ -546,8 +546,8 @@ async function executar(nome, args, contexto) {
             case "criar_imagem": {
                 const descricao = String(args.descricao || "").replace(/\s+/g, " ").trim().slice(0, 800);
                 if (!descricao) throw new Error("Faltou a descrição.");
-                if (contexto.acoes.filter((acao) => acao.tipo === "imagem").length >= 2) {
-                    throw new Error("No máximo 2 imagens por resposta.");
+                if (contexto.acoes.filter((acao) => acao.tipo === "imagem").length >= 1) {
+                    throw new Error("Só uma imagem por resposta. As outras precisam ser pedidas depois.");
                 }
                 contexto.acoes.push({
                     tipo: "imagem",

@@ -52,7 +52,7 @@ app.use((req, res, next) => {
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "Content-Security-Policy":
-            "default-src 'self'; media-src 'self' blob:; img-src 'self' blob: https://image.pollinations.ai; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+            "default-src 'self'; media-src 'self' blob:; img-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
     });
     next();
 });
@@ -485,6 +485,11 @@ async function imagemGratuita(descricao, largura, altura, semente) {
         { signal: AbortSignal.timeout(60000) }
     );
     const mime = resposta.headers.get("content-type") || "";
+    // O plano gratuito faz uma imagem a cada 45 segundos, somando todos os usuários do site
+    if (resposta.status === 402 || resposta.status === 429) {
+        const espera = Math.min(60, Math.max(5, Number(resposta.headers.get("retry-after")) || 45));
+        throw Object.assign(new Error("Limite do gerador gratuito"), { espera });
+    }
     if (!resposta.ok || !mime.startsWith("image/")) throw new Error(`Gerador respondeu ${resposta.status}`);
     return { mime, dados: Buffer.from(await resposta.arrayBuffer()) };
 }
@@ -508,6 +513,10 @@ app.post("/imagem", limitarImagem, conferirDono, express.json({ limit: "10kb" })
         return res.send(imagem.dados);
     } catch (error) {
         console.error("Erro na imagem:", error?.message);
+        if (error?.espera) {
+            res.set("Retry-After", String(error.espera));
+            return res.status(429).json({ error: "O gerador gratuito está ocupado. Tente de novo em um minuto." });
+        }
         return res.status(502).json({ error: "O gerador de imagens não respondeu." });
     }
 });

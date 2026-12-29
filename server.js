@@ -425,7 +425,9 @@ app.get("/status", (req, res) => {
     res.json({ online: true, voz: vozConfigurada() });
 });
 
-app.post("/voz", limitarVoz, express.json({ limit: "20kb" }), async (req, res) => {
+// A voz personalizada é de uma pessoa real e gasta créditos: só o dono pode usar
+app.post("/voz", limitarVoz, conferirDono, express.json({ limit: "20kb" }), async (req, res) => {
+    if (!req.dono) return res.status(401).json({ error: "A voz personalizada só funciona no modo dono." });
     if (!vozConfigurada()) {
         return res.status(501).json({ error: "Voz personalizada não configurada." });
     }

@@ -443,7 +443,7 @@ async function mandar(texto, porVoz = false) {
 
   let resposta = null;
   try {
-    const pedido = await fetch("chat", {
+    const perguntar = () => fetch("chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...cabecalhoDono() },
       body: JSON.stringify({
@@ -455,6 +455,13 @@ async function mandar(texto, porVoz = false) {
       }),
       signal: AbortSignal.timeout(senhaDono ? 300000 : 90000)
     });
+    let pedido = await perguntar();
+    // Erro do Render (sem JSON) enquanto o servidor acorda ou troca de versão: tenta mais uma vez.
+    // No modo dono não, para não repetir uma proposta já enviada ao GitHub
+    if (!senhaDono && pedido.status >= 502 && !(pedido.headers.get("content-type") || "").includes("json")) {
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      pedido = await perguntar();
+    }
     const dadosResposta = await pedido.json().catch(() => ({}));
     if (!pedido.ok || typeof dadosResposta.response !== "string") {
       throw new Error(dadosResposta.error || "Erro na comunicação.");

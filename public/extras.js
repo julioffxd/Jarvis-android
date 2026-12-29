@@ -141,6 +141,11 @@ function mostrarArquivo({ nome, mime, dados }) {
 function mostrarImagem(acao, agora) {
   const caixa = criar("div", "", "imagem");
 
+  // Se a pessoa abriu outra conversa enquanto isso, não gasta outra tentativa
+  const tentarDepois = (tentativa, ms) => setTimeout(() => {
+    if (caixa.isConnected) carregar(tentativa);
+  }, ms);
+
   async function carregar(tentativa = 1) {
     caixa.textContent = "";
     const aviso = caixa.appendChild(criar("p", "Criando a imagem... pode levar até um minuto."));
@@ -155,8 +160,14 @@ function mostrarImagem(acao, agora) {
       });
       const espera = Number(resposta.headers.get("retry-after"));
       if (resposta.status === 429 && espera > 0 && espera <= 60 && tentativa <= 4) {
-        aviso.textContent = `O gerador gratuito faz uma imagem por vez. Tento de novo em ${espera} segundos.`;
-        setTimeout(() => carregar(tentativa + 1), espera * 1000 + 1000);
+        const { error } = await resposta.json().catch(() => ({}));
+        aviso.textContent = `${error || "O gerador está ocupado."} Tento de novo em ${espera} segundos.`;
+        tentarDepois(tentativa + 1, espera * 1000 + 1000);
+        return;
+      }
+      if (resposta.status >= 500 && tentativa <= 2) {
+        aviso.textContent = "O gerador falhou. Já estou tentando de novo...";
+        tentarDepois(tentativa + 1, 4000);
         return;
       }
       if (!resposta.ok) {
@@ -167,9 +178,14 @@ function mostrarImagem(acao, agora) {
       img.src = URL.createObjectURL(blob);
       const extensao = { "image/png": "png", "image/webp": "webp" }[blob.type] || "jpg";
       aviso.replaceWith(img);
+      if (resposta.headers.get("x-jarvis-reserva")) {
+        caixa.append(criar("p", "Feita pelo gerador reserva, que é mais simples e põe o logo dele no canto."));
+      }
       caixa.append(botoesDeArquivo(blob, `jarvis-${acao.semente}.${extensao}`));
     } catch (error) {
-      aviso.textContent = error.status ? error.message : "Não consegui criar a imagem. Confira a internet.";
+      aviso.textContent = error.status ? error.message
+        : error.name === "TimeoutError" ? "O gerador demorou demais. Tente de novo."
+        : "Não consegui criar a imagem. Confira a internet.";
       caixa.append(botao("Tentar de novo", () => carregar()));
     }
     img.addEventListener("load", () => caixa.scrollIntoView({ block: "nearest" }), { once: true });

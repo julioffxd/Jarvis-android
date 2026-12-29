@@ -88,7 +88,13 @@ const declaracoes = [
         parameters: {
             type: "object",
             properties: {
-                descricao: { type: "string", description: "Descrição detalhada EM INGLÊS: assunto, estilo, luz, cores e enquadramento" },
+                descricao: {
+                    type: "string",
+                    description: "Descrição EM INGLÊS, em frases completas e fiel ao pedido. Inclua tudo o que o usuário pediu: quantidade exata, cor de cada item, posições, ação, lugar e estilo. " +
+                        "Descreva cada pessoa, animal ou objeto separadamente. Texto que deve aparecer na imagem vai entre aspas duplas, no idioma e com a grafia do usuário. " +
+                        "Complete luz e enquadramento só no que ele não definiu, sem acrescentar elementos novos. Diga o que deve aparecer, não o que deve faltar. " +
+                        "Para mudar uma imagem anterior, repita a descrição dela inteira já com a mudança. Máximo de 1400 caracteres."
+                },
                 formato: { type: "string", enum: ["quadrado", "retrato", "paisagem"] }
             },
             required: ["descricao"]
@@ -544,7 +550,7 @@ async function executar(nome, args, contexto) {
                 contexto.acoes.push(abrirApp(args.app, args.busca));
                 return { ok: true, aviso: "O botão apareceu. O usuário precisa tocar nele." };
             case "criar_imagem": {
-                const descricao = String(args.descricao || "").replace(/\s+/g, " ").trim().slice(0, 800);
+                const descricao = String(args.descricao || "").replace(/\s+/g, " ").trim().slice(0, 1500);
                 if (!descricao) throw new Error("Faltou a descrição.");
                 if (contexto.acoes.filter((acao) => acao.tipo === "imagem").length >= 1) {
                     throw new Error("Só uma imagem por resposta. As outras precisam ser pedidas depois.");

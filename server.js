@@ -43,15 +43,13 @@ app.post("/chat", async (req, res) => {
         const genAI = new GoogleGenerativeAI(apiKey);
 
         const model = genAI.getGenerativeModel({
-            model: "gemini-2.5-flash"
+            model: "gemini-3.5-flash-lite"
         });
 
         const result = await model.generateContent(mensagem.trim());
 
-        const resposta = result.response.text();
-
         return res.status(200).json({
-            response: resposta
+            response: result.response.text()
         });
 
     } catch (error) {

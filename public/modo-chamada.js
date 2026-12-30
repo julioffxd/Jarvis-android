@@ -1,48 +1,50 @@
+
 class ModoChamada {
-  constructor(responder) {
+  constructor({ responder, falar, ouvir, pararDeOuvir }) {
     this.responder = responder;
+    this.falarTexto = falar;
+    this.ouvirNativo = ouvir;
+    this.pararNativo = pararDeOuvir;
+
     this.ativo = false;
     this.ocupado = false;
+    this.inicializado = false;
+  }
 
-    const Reconhecimento =
-      window.SpeechRecognition ||
-      window.webkitSpeechRecognition;
+  async processarMensagem(mensagem) {
+    if (!this.ativo || this.ocupado) return;
 
-    if (!Reconhecimento) {
-      alert("Reconhecimento de voz indisponível neste navegador.");
-      return;
-    }
+    const texto = mensagem?.trim();
+    if (!texto) return;
 
-    this.rec = new Reconhecimento();
-    this.rec.lang = "pt-BR";
-    this.rec.continuous = false;
-    this.rec.interimResults = false;
+    this.ocupado = true;
 
-    this.rec.onresult = async (evento) => {
-      const mensagem = evento.results[0][0].transcript;
-      this.ocupado = true;
+    try {
+      this.pararNativo();
 
-      try {
-        const resposta = await this.responder(mensagem);
-        await this.falar(resposta);
-      } catch (erro) {
-        console.error("Erro na chamada:", erro);
-      } finally {
-        this.ocupado = false;
+      const resposta = await this.responder(texto);
+
+      if (!this.ativo) return;
+
+      if (resposta) {
+        await this.falarTexto(resposta);
+      }
+    } catch (erro) {
+      console.error("Erro no Modo Chamada:", erro);
+    } finally {
+      this.ocupado = false;
+
+      if (this.ativo) {
         this.escutar();
       }
-    };
-
-    this.rec.onend = () => {
-      if (this.ativo && !this.ocupado) {
-        setTimeout(() => this.escutar(), 400);
-      }
-    };
+    }
   }
 
   iniciar() {
-    if (!this.rec) return;
+    if (this.inicializado) return;
+
     this.ativo = true;
+    this.inicializado = true;
     this.escutar();
   }
 
@@ -50,26 +52,18 @@ class ModoChamada {
     if (!this.ativo || this.ocupado) return;
 
     try {
-      this.rec.start();
+      this.ouvirNativo();
     } catch (erro) {
-      console.log(erro);
+      console.error("Erro ao iniciar microfone:", erro);
     }
-  }
-
-  falar(texto) {
-    return new Promise((resolve) => {
-      const voz = new SpeechSynthesisUtterance(texto);
-      voz.lang = "pt-BR";
-      voz.onend = resolve;
-      voz.onerror = resolve;
-      speechSynthesis.speak(voz);
-    });
   }
 
   encerrar() {
     this.ativo = false;
-    this.rec?.abort();
-    speechSynthesis.cancel();
+    this.ocupado = false;
+    this.inicializado = false;
+
+    this.pararNativo();
   }
 }
 

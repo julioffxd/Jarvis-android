@@ -117,7 +117,7 @@ th, td { padding: 7px 10px; border: 1px solid var(--linha); text-align: left; }
 .arquivo, .imagem { margin-top: 12px; }
 .arquivo { padding: 12px; border: 1px solid var(--linha); border-radius: 10px; }
 .arquivo p { margin: 4px 0 0; }
-.imagem img { display: block; width: 100%; max-width: 480px; max-height: 70dvh; object-fit: contain; object-position: left; border-radius: 10px; }
+.imagem img, .arquivo img { display: block; width: 100%; max-width: 480px; max-height: 70dvh; object-fit: contain; object-position: left; border-radius: 10px; }
 
 /* Campo de mensagem */
 #anexos { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px 0; background: var(--painel); }

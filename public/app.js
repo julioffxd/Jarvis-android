@@ -31,6 +31,7 @@ function carregar() {
     .filter((c) => c && typeof c.id === "string" && Array.isArray(c.itens))
     .map((c) => ({
       id: c.id,
+      ambiente: typeof c.ambiente === "string" ? c.ambiente : undefined,
       itens: c.itens.filter((m) => m && (m.role === "user" || m.role === "model") && typeof m.text === "string")
     }));
   return {
@@ -451,6 +452,7 @@ async function mandar(texto, porVoz = false) {
         history: itensDe(conversa).slice(-MAX_ENVIADAS).map(textoComContexto),
         memorias: dados.memorias,
         arquivos: enviados,
+        ambiente: dados.conversas.find((c) => c.id === conversa)?.ambiente,
         aparelho: aplicativo ? "app" : "web"
       }),
       signal: AbortSignal.timeout(senhaDono ? 300000 : 90000)
@@ -481,6 +483,8 @@ async function mandar(texto, porVoz = false) {
     // Só entra no histórico o que foi respondido
     let destino = dados.conversas.find((c) => c.id === conversa);
     if (!destino) dados.conversas.push(destino = { id: conversa, itens: [] });
+    // Onde o Claude guardou os arquivos desta conversa, para poder mudar depois
+    if (dadosResposta.ambiente) destino.ambiente = dadosResposta.ambiente;
     const nota = [
       nomes && `Arquivos enviados nesta mensagem: ${nomes}`,
       ...acoes.filter((a) => a.tipo === "imagem").map((a) => `Imagem criada em resposta: ${a.descricao}`),

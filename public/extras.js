@@ -134,7 +134,16 @@ function baixar(blob, nome) {
 function mostrarArquivo({ nome, mime, dados }) {
   const caixa = criar("div", "", "arquivo");
   const bytes = Uint8Array.from(atob(dados), (letra) => letra.charCodeAt(0));
-  caixa.append(criar("strong", nome), botoesDeArquivo(new Blob([bytes], { type: mime }), nome));
+  const blob = new Blob([bytes], { type: mime });
+  caixa.append(criar("strong", nome));
+  if (["image/png", "image/jpeg", "image/webp", "image/gif"].includes(mime)) { // gráficos
+    const img = document.createElement("img");
+    img.alt = nome;
+    img.src = URL.createObjectURL(blob);
+    img.addEventListener("load", () => caixa.scrollIntoView({ block: "nearest" }), { once: true });
+    caixa.append(img);
+  }
+  caixa.append(botoesDeArquivo(blob, nome));
   return caixa;
 }
 
@@ -326,7 +335,7 @@ function mostrarDono(texto) {
   document.getElementById("form-dono").hidden = Boolean(senhaDono);
   document.getElementById("sair-dono").hidden = !senhaDono;
   document.getElementById("estado-dono").textContent = texto ||
-    (senhaDono ? "Modo dono ligado neste aparelho." : "Libera o Claude (pago por uso) e as propostas de mudança no código.");
+    (senhaDono ? "Modo dono ligado neste aparelho." : "Libera o Claude (pago por uso), que abre links, analisa planilhas e cria gráficos e Excel, e as propostas de mudança no código.");
 }
 
 document.getElementById("form-dono").addEventListener("submit", async (evento) => {

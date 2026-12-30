@@ -9,10 +9,25 @@ const MAX_TEXTO = 100000;           // caracteres de cada arquivo de texto
 const MAX_CRIADO = 200000;          // caracteres de cada arquivo criado
 
 const IMAGENS = ["image/jpeg", "image/png", "image/webp"];
+const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-// Devolve { imagens, pdfs, textos } ou lança um erro que pode ser mostrado ao usuário
-function prepararArquivos(lista) {
-    const pronto = { imagens: [], pdfs: [], textos: [] };
+// Só o Claude abre estes, com código (modo dono)
+const PLANILHAS = {
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    xls: "application/vnd.ms-excel",
+    csv: "text/csv",
+    docx: WORD,
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+};
+
+const extensaoDe = (nome) => /\.([a-z0-9]+)$/i.exec(nome)?.[1].toLowerCase();
+
+const limparNome = (nome) =>
+    String(nome || "").replace(/[\\/:*?"<>|\u0000-\u001F]/g, "-").replace(/^\.+/, "").trim().slice(-80);
+
+// Devolve { imagens, pdfs, textos, planilhas } ou lança um erro que pode ser mostrado ao usuário
+function prepararArquivos(lista, comCodigo) {
+    const pronto = { imagens: [], pdfs: [], textos: [], planilhas: [] };
     if (lista === undefined) return pronto;
     if (!Array.isArray(lista) || lista.length > MAX_ARQUIVOS) {
         throw new Error(`Envie no máximo ${MAX_ARQUIVOS} arquivos por vez.`);
@@ -33,6 +48,8 @@ function prepararArquivos(lista) {
             pronto.imagens.push(arquivo);
         } else if (mime === "application/pdf") {
             pronto.pdfs.push(arquivo);
+        } else if (comCodigo && Object.hasOwn(PLANILHAS, extensaoDe(arquivo.nome) || "")) {
+            pronto.planilhas.push({ nome: limparNome(arquivo.nome), mime: PLANILHAS[extensaoDe(arquivo.nome)], dados });
         } else {
             const texto = Buffer.from(dados, "base64").toString("utf8").replace(/^\uFEFF/, "");
             if (texto.includes("\u0000") || texto.includes("\uFFFD")) {
@@ -67,7 +84,7 @@ function partesClaude({ imagens, pdfs, textos }) {
 
 const TIPOS = {
     pdf: "application/pdf",
-    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    docx: WORD,
     txt: "text/plain", md: "text/markdown", csv: "text/csv", json: "application/json",
     html: "text/html", css: "text/css", js: "text/javascript", py: "text/x-python",
     xml: "application/xml", svg: "image/svg+xml"
@@ -133,8 +150,8 @@ async function criarArquivo(nome, conteudo) {
     if (!texto.trim()) throw new Error("O arquivo ficaria vazio.");
     if (texto.length > MAX_CRIADO) throw new Error("Conteúdo longo demais para um arquivo.");
 
-    const limpo = String(nome || "").replace(/[\\/:*?"<>|\u0000-\u001F]/g, "-").replace(/^\.+/, "").trim().slice(-80);
-    const extensao = /\.([a-z0-9]+)$/i.exec(limpo)?.[1].toLowerCase();
+    const limpo = limparNome(nome);
+    const extensao = extensaoDe(limpo);
     if (!extensao || !Object.hasOwn(TIPOS, extensao)) {
         throw new Error("Formato não disponível. Use: " + Object.keys(TIPOS).join(", "));
     }
@@ -147,4 +164,4 @@ async function criarArquivo(nome, conteudo) {
     return { tipo: "arquivo", nome: limpo, mime: TIPOS[extensao], dados: dados.toString("base64") };
 }
 
-module.exports = { prepararArquivos, partesGemini, partesClaude, criarArquivo };
+module.exports = { prepararArquivos, partesGemini, partesClaude, criarArquivo, limparNome };
